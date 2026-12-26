@@ -2,6 +2,20 @@ import { expect, test } from "vitest";
 
 import * as z from "zod/v4";
 
+test("length and size checks ignore non-numeric properties on invalid input", () => {
+  const invalid = { toString: 1, valueOf: 1 };
+  for (const result of [
+    z.string().min(1).safeParse({ length: invalid }),
+    z.array(z.string()).max(5).safeParse({ length: invalid }),
+    z.array(z.string()).length(1).safeParse({ length: "0" }),
+    z.set(z.string()).min(1).safeParse({ size: invalid }),
+    z.map(z.string(), z.string()).size(1).safeParse({ size: null }),
+    z.file().max(5).safeParse({ size: invalid }),
+  ]) {
+    expect(result.error?.issues).toMatchObject([{ code: "invalid_type" }]);
+  }
+});
+
 test("string length", async () => {
   try {
     await z.string().length(4).parseAsync("asd");
