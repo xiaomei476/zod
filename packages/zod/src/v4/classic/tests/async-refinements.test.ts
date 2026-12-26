@@ -45,6 +45,35 @@ test("async refine with Promises", async () => {
   return await expect(schema3.parseAsync("qwer")).resolves.toEqual("qwer");
 });
 
+test("async refinements handle rejections immediately and report them in check order", async () => {
+  const first = new Error("first");
+  const second = new Error("second");
+  const schema = z
+    .string()
+    .refine(async (value) => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      if (value === "fail") throw first;
+      return true;
+    })
+    .refine(() => Promise.reject(second));
+
+  await expect(schema.safeParseAsync("pass")).rejects.toBe(second);
+  await expect(schema.parseAsync("fail")).rejects.toBe(first);
+});
+
+test("a synchronous throw does not leave a pending refinement unhandled", async () => {
+  const error = new Error("sync");
+  const schema = z
+    .string()
+    .refine(() => Promise.reject(new Error("async")))
+    .refine(() => {
+      throw error;
+    });
+
+  await expect(schema.safeParseAsync("x")).rejects.toBe(error);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+});
+
 test("async refine that uses value", async () => {
   const schema1 = z.string().refine(async (val) => {
     return val.length > 5;

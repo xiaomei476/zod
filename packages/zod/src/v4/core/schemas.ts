@@ -238,6 +238,8 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
 
         let asyncResult!: Promise<unknown> | undefined;
         for (const ch of checks) {
+          // a synchronous throw from the next check can orphan the chain
+          asyncResult?.catch(() => {});
           if (ch._zod.def.when) {
             // under validate a container that stopped early leaves its value unfinished
             if (util.explicitlyAborted(payload) || (payload.stopped && ctx?.abortEarly)) continue;
@@ -254,6 +256,8 @@ export const $ZodType: core.$constructor<$ZodType> = /*@__PURE__*/ core.$constru
             throw new core.$ZodAsyncError();
           }
           if (asyncResult || _ instanceof Promise) {
+            // a later check can reject before the chain reaches its await
+            if (asyncResult && _ instanceof Promise) _.catch(() => {});
             asyncResult = (asyncResult ?? Promise.resolve()).then(async () => {
               await _;
               const nextLen = payload.issues.length;
